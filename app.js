@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var LEAVES = ['اعتيادية', 'مرضية', 'تعويضية'];
-  var CLS = { 'حاضر': 'ok', 'ناقصة': 'warn', 'غير مبرر': 'bad', 'اعتيادية': 'leave', 'مرضية': 'sick', 'تعويضية': 'comp' };
+  var CLS = { 'حاضر': 'ok', 'غير مبرر': 'bad', 'اعتيادية': 'leave', 'مرضية': 'sick', 'تعويضية': 'comp' };
   var WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var MO = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
   var app = document.getElementById('app');
@@ -23,7 +23,7 @@
     var st = D.settings, total = Math.max(1, hm2min(st.end) - hm2min(st.start));
     function pc(m) { return +(Math.min(Math.max(m, 0), total) * 100 / total).toFixed(2); }
     function pill(m, t) { return '<span class="pill' + (m ? ' on' : '') + '" title="' + t + '">' + (m ? esc(m) + 'د' : '') + '</span>'; }
-    var h = '<div class="barrow" role="img" aria-label="الدخول ' + esc(r['in']) + '، الخروج ' + esc(r.out) + '، تأخير ' + esc(r.late) + ' دقيقة، خروج مبكر ' + esc(r.early) + ' دقيقة">' + pill(r.late, 'تأخير') + '<div class="strip">';
+    var h = '<div class="barrow" role="img" aria-label="الدخول ' + esc(r['in']) + '، الخروج ' + esc(r.out) + '، زمنية صباحية ' + esc(r.late) + ' دقيقة، زمنية نهاية الدوام ' + esc(r.early) + ' دقيقة">' + pill(r.late, 'زمنية صباحية') + '<div class="strip">';
     if (r['in'] && r.out) {
       var a = pc(r.late), b = pc(total - r.early);
       function seg(cls, x, w) { return '<span class="seg ' + cls + '" style="inset-inline-start:' + x + '%;width:' + w.toFixed(2) + '%"></span>'; }
@@ -31,7 +31,7 @@
       if (b > a) h += seg('here', a, b - a);
       if (r.early) h += seg('miss', Math.min(b, 98.5), Math.max(100 - b, 1.5));
     }
-    return h + '</div>' + pill(r.early, 'خروج مبكر') + '</div>';
+    return h + '</div>' + pill(r.early, 'زمنية نهاية الدوام') + '</div>';
   }
   function scale() {
     var st = D.settings, s0 = hm2min(st.start), total = Math.max(1, hm2min(st.end) - s0), h = '<div class="barrow" aria-hidden="true"><span class="pill"></span><div class="scale">';
@@ -40,7 +40,7 @@
     }
     return h + '</div><span class="pill"></span></div>';
   }
-  var LEGEND = '<div class="legend"><span><i style="background:var(--here)"></i>وقت الحضور</span><span><i style="background:var(--miss)"></i>دقائق ضائعة (تأخير أو خروج مبكر)</span></div>';
+  var LEGEND = '<div class="legend"><span><i style="background:var(--here)"></i>وقت الحضور</span><span><i style="background:var(--miss)"></i>زمنية</span></div>';
 
   /* ---------- calculations (mirror of the local app) ---------- */
   function summarize(from, to, onlyId) {
@@ -48,7 +48,7 @@
     D.employees.forEach(function (e) {
       if (onlyId != null && e.id !== onlyId) return;
       rows[e.id] = { id: e.id, name: e.name, active: e.active, present: 0, late: 0, early: 0, zamani: 0, period: 0,
-        leaves: { 'اعتيادية': 0, 'مرضية': 0, 'تعويضية': 0 }, unjust: 0, incomplete: 0, days: [], seen: false };
+        leaves: { 'اعتيادية': 0, 'مرضية': 0, 'تعويضية': 0 }, unjust: 0, days: [], seen: false };
       cum[e.id] = 0;
     });
     D.days.forEach(function (day) {
@@ -62,7 +62,6 @@
         s.late += r.late; s.early += r.early; s.zamani += r.zamani; s.period += r.counter;
         if (r.status in s.leaves) s.leaves[r.status]++;
         else if (r.status === 'غير مبرر') s.unjust++;
-        else if (r.status === 'ناقصة') s.incomplete++;
         else if (r.status === 'حاضر') s.present++;
       });
     });
@@ -88,22 +87,22 @@
       '<div><b>' + ((counts['اعتيادية'] || 0) + (counts['مرضية'] || 0) + (counts['تعويضية'] || 0)) + '</b><span>مجازون</span></div>' +
       '<div><b>' + (counts['غير مبرر'] || 0) + '</b><span>غياب غير مبرر</span></div>' +
       '<div><b>' + monthAlerts.length + '</b><span>تنبيهات هذا الشهر</span></div></div></section>';
-    h += '<section class="panel"><header><div><h2>حضور اليوم</h2><p>الشريط يمثل وقت الدوام، والأحمر هو الدقائق الضائعة وعددها بجانبه</p></div>' + LEGEND + '</header>' +
-      '<div class="table-wrap"><table><thead><tr><th>الموظف</th><th>الحالة</th><th class="n">الدخول</th><th class="n">الخروج</th><th class="hide-sm" style="min-width:320px">' + scale() + '</th><th class="n">تأخير</th><th class="n">خروج مبكر</th></tr></thead><tbody>';
+    h += '<section class="panel"><header><div><h2>حضور اليوم</h2><p>الشريط يمثل وقت الدوام، والأحمر هو الزمنية (التأخير يميناً والخروج المبكر يساراً) وعددها بجانبه</p></div>' + LEGEND + '</header>' +
+      '<div class="table-wrap"><table><thead><tr><th>الموظف</th><th>الحالة</th><th class="n">الدخول</th><th class="n">الخروج</th><th class="hide-sm" style="min-width:320px">' + scale() + '</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th></tr></thead><tbody>';
     var byId = {}; day.records.forEach(function (r) { byId[r.id] = r; });
     sum.forEach(function (s) {
       var r = byId[s.id] || { status: '—', late: 0, early: 0 };
-      h += '<tr data-day-row="' + s.id + '"><td><a href="#/emp/' + s.id + '">' + esc(s.name) + '</a></td><td>' + chip(r.status) + (r.zamani ? ' <span class="chip late">زمنية ' + r.zamani + '</span>' : '') + '</td>' +
+      h += '<tr data-day-row="' + s.id + '"><td><a href="#/emp/' + s.id + '">' + esc(s.name) + '</a></td><td>' + chip(r.status) + (r.zamani ? ' <span class="chip late">زمنية يدوية ' + esc(r.zamani) + '</span>' : '') + '</td>' +
         '<td class="n">' + esc(r['in'] || '—') + '</td><td class="n">' + esc(r.out || '—') + '</td><td class="hide-sm">' + (r['in'] ? strip(r) : '') + '</td>' +
         '<td class="n">' + n(r.late, 'late-v') + '</td><td class="n">' + n(r.early, 'early-v') + '</td></tr>';
     });
     h += '</tbody></table></div></section>';
-    h += '<section class="panel"><header><div><h2>' + monthName(day.date.slice(0, 7)) + ' حتى الآن</h2><p>دقائق التأخير والخروج المبكر والزمنيات</p></div><a href="#/report?from=' + from + '&to=' + day.date + '">التقرير الكامل</a></header>' + summaryTable(sum, from, day.date, true) + '</section></div>';
+    h += '<section class="panel"><header><div><h2>' + monthName(day.date.slice(0, 7)) + ' حتى الآن</h2><p>الزمنية: التأخير والخروج المبكر تلقائياً، مع الزمنية اليدوية</p></div><a href="#/report?from=' + from + '&to=' + day.date + '">التقرير الكامل</a></header>' + summaryTable(sum, from, day.date, true) + '</section></div>';
     app.innerHTML = h;
   }
 
   function summaryTable(sum, from, to, compact) {
-    var h = '<div class="table-wrap"><table><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">تأخير</th><th class="n">خروج مبكر</th><th class="n">زمنية</th><th class="n">مجموع الفترة</th><th class="n">أيام متحولة (تراكمي)</th>';
+    var h = '<div class="table-wrap"><table><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th><th class="n">زمنية يدوية</th><th class="n">مجموع الزمنية</th><th class="n">أيام متحولة (تراكمي)</th>';
     if (!compact) LEAVES.forEach(function (t) { h += '<th class="n">' + t + '</th>'; });
     h += '<th class="n">غير مبرر</th></tr></thead><tbody>';
     sum.forEach(function (s) {
@@ -189,7 +188,7 @@
     h += '<section class="panel"><header><div><h2>يوماً بيوم</h2><p>من ' + arDate(r.from) + ' إلى ' + arDate(r.to) + '</p></div>' + LEGEND + '</header>';
     if (!s.days.length) h += '<p class="empty">لا توجد أيام مسجلة في هذه الفترة.</p>';
     else {
-      h += '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th class="n">الدخول</th><th class="n">الخروج</th><th class="hide-sm" style="min-width:320px">' + scale() + '</th><th class="n">تأخير</th><th class="n">خروج مبكر</th><th class="n">زمنية</th></tr></thead><tbody>';
+      h += '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th class="n">الدخول</th><th class="n">الخروج</th><th class="hide-sm" style="min-width:320px">' + scale() + '</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th><th class="n">زمنية يدوية</th></tr></thead><tbody>';
       s.days.slice().reverse().forEach(function (x) {
         var d = x.r;
         h += '<tr><td>' + arDate(x.date) + '</td><td>' + chip(d.status) + '</td><td class="n">' + (d['in'] || '—') + '</td><td class="n">' + (d.out || '—') + '</td>' +
