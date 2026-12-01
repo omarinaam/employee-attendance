@@ -74,33 +74,6 @@
   function lastDay() { for (var i = D.days.length - 1; i >= 0; i--) if (D.days[i].uploaded) return D.days[i]; return null; }
 
   /* ---------- views ---------- */
-  function overview() {
-    var day = lastDay();
-    if (!day) { app.innerHTML = '<p class="empty">لا توجد بيانات منشورة بعد.</p>'; return; }
-    var d = pd(day.date), from = iso(new Date(d.getFullYear(), d.getMonth(), 1));
-    var sum = summarize(from, day.date), counts = {};
-    day.records.forEach(function (r) { counts[r.status] = (counts[r.status] || 0) + 1; });
-    var monthAlerts = D.alerts.filter(function (a) { return a.month === day.date.slice(0, 7); });
-    var h = '<div data-view="overview"><div class="head"><div><h1>' + arDate(day.date) + '</h1><p>آخر يوم دوام مسجل</p></div></div>';
-    h += '<section class="panel"><div class="big">' +
-      '<div><b>' + (counts['حاضر'] || 0) + '</b><span>حاضرون</span></div>' +
-      '<div><b>' + ((counts['اعتيادية'] || 0) + (counts['مرضية'] || 0) + (counts['تعويضية'] || 0)) + '</b><span>مجازون</span></div>' +
-      '<div><b>' + (counts['غير مبرر'] || 0) + '</b><span>غياب غير مبرر</span></div>' +
-      '<div><b>' + monthAlerts.length + '</b><span>تنبيهات هذا الشهر</span></div></div></section>';
-    h += '<section class="panel"><header><div><h2>حضور اليوم</h2><p>الشريط يمثل وقت الدوام، والأحمر هو الزمنية (التأخير يميناً والخروج المبكر يساراً) وعددها بجانبه</p></div>' + LEGEND + '</header>' +
-      '<div class="table-wrap"><table><thead><tr><th>الموظف</th><th>الحالة</th><th class="n">الدخول</th><th class="n">الخروج</th><th class="hide-sm" style="min-width:320px">' + scale() + '</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th></tr></thead><tbody>';
-    var byId = {}; day.records.forEach(function (r) { byId[r.id] = r; });
-    sum.forEach(function (s) {
-      var r = byId[s.id] || { status: '—', late: 0, early: 0 };
-      h += '<tr data-day-row="' + s.id + '"><td><a href="#/emp/' + s.id + '">' + esc(s.name) + '</a></td><td>' + chip(r.status) + (r.zamani ? ' <span class="chip late">زمنية يدوية ' + esc(r.zamani) + '</span>' : '') + '</td>' +
-        '<td class="n">' + esc(r['in'] || '—') + '</td><td class="n">' + esc(r.out || '—') + '</td><td class="hide-sm">' + (r['in'] ? strip(r) : '') + '</td>' +
-        '<td class="n">' + n(r.late, 'late-v') + '</td><td class="n">' + n(r.early, 'early-v') + '</td></tr>';
-    });
-    h += '</tbody></table></div></section>';
-    h += '<section class="panel"><header><div><h2>' + monthName(day.date.slice(0, 7)) + ' حتى الآن</h2><p>الزمنية: التأخير والخروج المبكر تلقائياً، مع الزمنية اليدوية</p></div><a href="#/report?from=' + from + '&to=' + day.date + '">التقرير الكامل</a></header>' + summaryTable(sum, from, day.date, true) + '</section></div>';
-    app.innerHTML = h;
-  }
-
   function summaryTable(sum, from, to, compact) {
     var h = '<div class="table-wrap"><table><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th><th class="n">زمنية يدوية</th><th class="n">مجموع الزمنية</th><th class="n">أيام متحولة (تراكمي)</th>';
     if (!compact) LEAVES.forEach(function (t) { h += '<th class="n">' + t + '</th>'; });
@@ -155,13 +128,32 @@
     return { from: from, to: to };
   }
 
+  /* Comprehensive report: everything published, from the first recorded day to the last. */
+  function allReport(q) {
+    var emp = /^\d+$/.test(q.emp || '') ? +q.emp : null;
+    if (!D.days.length) { app.innerHTML = '<div data-view="all"><section class="panel"><p class="empty">لا توجد بيانات منشورة بعد.</p></section></div>'; return; }
+    var from = D.days[0].date, to = D.days[D.days.length - 1].date;
+    var sum = summarize(from, to, emp);
+    var al = D.alerts.filter(function (a) { return emp == null || a.id === emp; });
+    var h = '<div data-view="all"><div class="head"><div><h1>تقرير شامل</h1><p>كل الفترة المسجلة: من ' + arDate(from) + ' إلى ' + arDate(to) + '</p></div></div>';
+    h += '<form class="panel filters" id="flt-all"><div><label for="fe">الموظف</label><select id="fe"><option value="">كل الموظفين</option>';
+    D.employees.forEach(function (e) { h += '<option value="' + e.id + '"' + (emp === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; });
+    h += '</select></div><div><button type="submit">عرض</button></div></form>';
+    if (al.length) h += alertsPanel(al);
+    h += '<section class="panel"><header><div><h2>الملخص الشامل</h2><p>التأخير والخروج المبكر زمنية تلقائياً، وتُضاف إليهما الزمنية اليدوية. كل ' + D.settings.day_minutes + ' دقيقة زمنية تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, from, to, false) + '</section></div>';
+    app.innerHTML = h;
+    document.getElementById('flt-all').addEventListener('submit', function (ev) {
+      ev.preventDefault(); var v = document.getElementById('fe').value; location.hash = '#/all' + (v ? '?emp=' + v : '');
+    });
+  }
+
   function report(q) {
     var r = defaultRange(q), emp = /^\d+$/.test(q.emp || '') ? +q.emp : null;
     var sum = summarize(r.from, r.to, emp);
     var al = D.alerts.filter(function (a) { return (emp == null || a.id === emp) && a.month >= r.from.slice(0, 7) && a.month <= r.to.slice(0, 7); });
     var h = '<div data-view="report"><div class="head"><div><h1>تقرير فترة</h1><p>من ' + arDate(r.from) + ' إلى ' + arDate(r.to) + '</p></div></div>' + filters('report', r.from, r.to, emp, true);
     if (al.length) h += alertsPanel(al);
-    h += '<section class="panel"><header><div><h2>الملخص</h2><p>الدقائق بالدقيقة. العدّاد التراكمي لا يُصفَّر، وكل ' + D.settings.day_minutes + ' دقيقة تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, r.from, r.to, false) + '</section></div>';
+    h += '<section class="panel"><header><div><h2>الملخص</h2><p>التأخير والخروج المبكر زمنية تلقائياً، وتُضاف إليهما الزمنية اليدوية. كل ' + D.settings.day_minutes + ' دقيقة زمنية تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, r.from, r.to, false) + '</section></div>';
     app.innerHTML = h; bindFilters('report', null);
   }
 
@@ -199,12 +191,6 @@
     app.innerHTML = h + '</section></div>'; bindFilters('emp', id);
   }
 
-  function alertsView() {
-    var h = '<div data-view="alerts"><div class="head"><div><h1>التنبيهات</h1><p>الموظفون الذين تجاوزوا ' + D.settings.alert_threshold + ' أيام إجازة اعتيادية أو مرضية في شهر واحد</p></div></div>';
-    h += D.alerts.length ? alertsPanel(D.alerts.slice().reverse()) : '<section class="panel"><p class="empty">لا توجد تنبيهات.</p></section>';
-    app.innerHTML = h + '</div>';
-  }
-
   /* ---------- router ---------- */
   function parse() {
     var h = location.hash.replace(/^#/, '') || '/', parts = h.split('?'), q = {};
@@ -212,11 +198,10 @@
     return { path: parts[0], q: q };
   }
   function route() {
-    var r = parse(), m, key = 'overview';
-    if (r.path === '/report') { key = 'report'; report(r.q); }
-    else if ((m = r.path.match(/^\/emp\/(\d+)$/))) { key = 'report'; emp(+m[1], r.q); }
-    else if (r.path === '/alerts') { key = 'alerts'; alertsView(); }
-    else overview();
+    var r = parse(), m, key = 'report';
+    if (r.path === '/all') { key = 'all'; allReport(r.q); }
+    else if ((m = r.path.match(/^\/emp\/(\d+)$/))) { emp(+m[1], r.q); }
+    else report(r.q);
     document.querySelectorAll('#nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === key); });
     window.scrollTo(0, 0);
   }
