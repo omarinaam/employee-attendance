@@ -11,7 +11,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pd(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function arDate(s) { var d = pd(s); return WD[d.getDay()] + ' ' + d.getDate() + ' ' + MO[d.getMonth()] + ' ' + d.getFullYear(); }
+  function dmy(s) { var p = String(s || '').split(' '), d = p[0].split('-'); return d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] + (p[1] ? ' ' + p[1] : '') : String(s || ''); }
+  function arDate(s) { var d = pd(s); return WD[d.getDay()] + ' ' + dmy(s); }
   function monthName(ym) { var p = ym.split('-'); return MO[+p[1] - 1] + ' ' + p[0]; }
   function chip(st) { return '<span class="chip ' + (CLS[st] || 'late') + '">' + esc(st) + '</span>'; }
   function n(v, cls) { return v ? (cls ? '<span class="' + cls + '">' + v + '</span>' : String(v)) : '<span class="zero">0</span>'; }
@@ -154,13 +155,13 @@
     var h = '<div data-view="report"><div class="head"><div><h1>تقرير فترة</h1><p>من ' + arDate(r.from) + ' إلى ' + arDate(r.to) + '</p></div></div>' + filters('report', r.from, r.to, emp, true);
     if (al.length) h += alertsPanel(al);
     h += '<section class="panel"><header><div><h2>الملخص</h2><p>التأخير والخروج المبكر زمنية تلقائياً، وتُضاف إليهما الزمنية اليدوية. كل ' + D.settings.day_minutes + ' دقيقة زمنية تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, r.from, r.to, false) + '</section></div>';
-    app.innerHTML = h; bindFilters('report', null);
+    app.innerHTML = h; bindFilters('report', null); if (window.enhanceDates) window.enhanceDates(app);
   }
 
   function alertsPanel(al) {
     var h = '<section class="panel alert"><header><div><h2>تنبيهات</h2><p>تجاوز ' + D.settings.alert_threshold + ' أيام اعتيادية أو مرضية في الشهر الواحد</p></div></header><ul class="list">';
     al.forEach(function (a) {
-      h += '<li><span><a href="#/emp/' + esc(a.id) + '"><b>' + esc(a.name) + '</b></a> — ' + esc(a.count) + ' أيام ' + esc(a.type) + ' في ' + esc(monthName(a.month)) + '</span><small class="muted">' + a.dates.map(function (x) { return '<span class="num">' + esc(x) + '</span>'; }).join('، ') + '</small></li>';
+      h += '<li><span><a href="#/emp/' + esc(a.id) + '"><b>' + esc(a.name) + '</b></a> — ' + esc(a.count) + ' أيام ' + esc(a.type) + ' في ' + esc(monthName(a.month)) + '</span><small class="muted">' + a.dates.map(function (x) { return '<span class="num">' + esc(dmy(x)) + '</span>'; }).join('، ') + '</small></li>';
     });
     return h + '</ul></section>';
   }
@@ -188,7 +189,7 @@
       });
       h += '</tbody></table></div>';
     }
-    app.innerHTML = h + '</section></div>'; bindFilters('emp', id);
+    app.innerHTML = h + '</section></div>'; bindFilters('emp', id); if (window.enhanceDates) window.enhanceDates(app);
   }
 
   /* ---------- router ---------- */
@@ -213,7 +214,7 @@
     if (!r.ok) throw new Error(r.status); return r.json();
   }).then(function (data) {
     D = data; D.employees.forEach(function (e) { names[e.id] = e.name; });
-    document.getElementById('updated').textContent = 'آخر تحديث: ' + D.generated_at;
+    document.getElementById('updated').textContent = 'آخر تحديث: ' + dmy(D.generated_at);
     window.addEventListener('hashchange', route); route();
   }).catch(function () {
     app.innerHTML = '<section class="panel"><p class="empty">تعذر تحميل البيانات. أعد تحميل الصفحة، وإذا استمرت المشكلة فاطلب من مسؤول القسم نشر التقارير من البرنامج.</p></section>';
