@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>سجل الموظفين — تقارير قسم البرمجيات</title>
 <meta name="robots" content="noindex, nofollow">
+<meta name="description" content="تقارير دوام قسم البرمجيات، كلية علوم الحاسوب والرياضيات: تقرير فترة وتقرير شامل.">
 <link rel="icon" href="logo.jpg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -15,13 +16,13 @@
       <img src="logo.jpg" alt="شعار كلية علوم الحاسوب والرياضيات">
       <span><b>سجل الموظفين</b><small>قسم البرمجيات — كلية علوم الحاسوب والرياضيات</small></span>
     </a>
-    <nav id="nav">
+    <nav id="nav" aria-label="التقارير">
       <a href="#/report" data-nav="report">تقرير فترة</a>
       <a href="#/all" data-nav="all">تقرير شامل</a>
     </nav>
   </div>
 </header>
-<main class="wrap" id="app" aria-live="polite"><p class="empty">جارٍ تحميل البيانات…</p></main>
+<main class="wrap" id="app" aria-live="polite"><div class="skeleton" role="status" aria-busy="true"><span class="visually-hidden">جارٍ تحميل البيانات…</span><i class="sk-h"></i><i class="sk-bar"></i><i class="sk-table"></i></div></main>
 <footer class="wrap foot"><span id="updated"></span><span>جامعة الموصل — كلية علوم الحاسوب والرياضيات</span><span class="credit" dir="ltr">Designed by Omar Inam</span></footer>
 <script src="dates.js"></script>
 <script src="app.js"></script>

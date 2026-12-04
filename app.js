@@ -41,7 +41,7 @@
     }
     return h + '</div><span class="pill"></span></div>';
   }
-  var LEGEND = '<div class="legend"><span><i style="background:var(--here)"></i>وقت الحضور</span><span><i style="background:var(--miss)"></i>زمنية</span></div>';
+  var LEGEND = '<div class="legend"><span><i class="lg-here"></i>وقت الحضور</span><span><i class="lg-miss"></i>زمنية</span></div>';
 
   /* ---------- calculations (mirror of the local app) ---------- */
   function summarize(from, to, onlyId) {
@@ -75,31 +75,35 @@
   function lastDay() { for (var i = D.days.length - 1; i >= 0; i--) if (D.days[i].uploaded) return D.days[i]; return null; }
 
   /* ---------- views ---------- */
-  function summaryTable(sum, from, to, compact) {
-    var h = '<div class="table-wrap"><table><thead><tr><th>الموظف</th><th class="n">حضور</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th><th class="n">زمنية يدوية</th><th class="n">مجموع الزمنية</th><th class="n">أيام متحولة (تراكمي)</th>';
-    if (!compact) LEAVES.forEach(function (t) { h += '<th class="n">' + t + '</th>'; });
-    h += '<th class="n">غير مبرر</th></tr></thead><tbody>';
+  function summaryTable(sum, from, to) {
+    var h = '<div class="table-wrap"><table class="summary"><thead><tr class="grp">' +
+      '<th rowspan="2">الموظف</th><th rowspan="2" class="n">أيام الحضور</th>' +
+      '<th colspan="4" class="n g-zam">الزمنية في الفترة (دقيقة)</th><th rowspan="2" class="n g-cum">أيام متحولة (تراكمي)</th>' +
+      '<th colspan="4" class="n g-leave">الإجازات والغياب (أيام)</th></tr><tr>' +
+      '<th class="n g-zam">صباحية</th><th class="n g-zam">نهاية الدوام</th><th class="n g-zam">يدوية</th><th class="n g-zam">المجموع</th>';
+    LEAVES.forEach(function (t) { h += '<th class="n g-leave">' + t + '</th>'; });
+    h += '<th class="n g-leave">غير مبرر</th></tr></thead><tbody>';
     sum.forEach(function (s) {
-      h += '<tr data-emp-row="' + s.id + '"><td><a href="#/emp/' + s.id + '?from=' + from + '&to=' + to + '">' + esc(s.name) + '</a></td>' +
-        '<td class="n">' + s.present + '</td><td class="n" data-col="late">' + n(s.late, 'late-v') + '</td><td class="n">' + n(s.early, 'early-v') + '</td>' +
-        '<td class="n">' + n(s.zamani) + '</td><td class="n"><b>' + s.period + '</b></td>' +
-        '<td class="n" title="' + s.cum + ' دقيقة"><b>' + s.cumDays + '</b> <small class="muted">+' + s.cumRem + ' د</small></td>';
-      if (!compact) LEAVES.forEach(function (t) { h += '<td class="n" data-col="' + t + '">' + (s.leaves[t] || '') + '</td>'; });
-      h += '<td class="n">' + (s.unjust ? '<span class="chip bad">' + s.unjust + '</span>' : '') + '</td></tr>';
+      h += '<tr data-emp-row="' + s.id + '"><td class="name"><a href="#/emp/' + s.id + '?from=' + from + '&to=' + to + '">' + esc(s.name) + '</a></td>' +
+        '<td class="n">' + s.present + '</td><td class="n g-start" data-col="late">' + n(s.late, 'late-v') + '</td><td class="n">' + n(s.early, 'early-v') + '</td>' +
+        '<td class="n">' + n(s.zamani) + '</td><td class="n total">' + s.period + '</td>' +
+        '<td class="n g-start" title="' + s.cum + ' دقيقة"><b>' + s.cumDays + '</b> <small class="muted">+' + s.cumRem + ' د</small></td>';
+      LEAVES.forEach(function (t, i) { h += '<td class="n' + (i === 0 ? ' g-start' : '') + '" data-col="' + t + '">' + (s.leaves[t] || '<span class="zero">—</span>') + '</td>'; });
+      h += '<td class="n">' + (s.unjust ? '<span class="chip bad">' + s.unjust + '</span>' : '<span class="zero">—</span>') + '</td></tr>';
     });
     return h + '</tbody></table></div>';
   }
 
   function filters(view, from, to, emp, withEmp) {
-    var h = '<form class="panel filters" id="flt"><div><label for="ff">من تاريخ</label><input id="ff" type="date" value="' + from + '"></div>' +
+    var h = '<form class="toolbar filters" id="flt" role="search" aria-label="اختيار الفترة"><div><label for="ff">من تاريخ</label><input id="ff" type="date" value="' + from + '"></div>' +
       '<div><label for="ft">إلى تاريخ</label><input id="ft" type="date" value="' + to + '"></div>';
     if (withEmp) {
       h += '<div><label for="fe">الموظف</label><select id="fe"><option value="">كل الموظفين</option>';
       D.employees.forEach(function (e) { h += '<option value="' + e.id + '"' + (emp === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; });
       h += '</select></div>';
     }
-    h += '<div><button type="submit">عرض</button></div><div class="quick" style="flex-basis:100%">' +
-      '<button type="button" data-q="month">هذا الشهر</button><button type="button" data-q="prev">الشهر السابق</button><button type="button" data-q="year">هذه السنة</button><button type="button" data-q="all">كل الفترة</button></div></form>';
+    h += '<div><button type="submit" class="btn primary">عرض</button></div><div class="quick" role="group" aria-label="فترات جاهزة">' +
+      '<button type="button" class="btn ghost sm" data-q="month">هذا الشهر</button><button type="button" class="btn ghost sm" data-q="prev">الشهر السابق</button><button type="button" class="btn ghost sm" data-q="year">هذه السنة</button><button type="button" class="btn ghost sm" data-q="all">كل الفترة</button></div></form>';
     return h;
   }
   function bindFilters(view, idFixed) {
@@ -136,12 +140,12 @@
     var from = D.days[0].date, to = D.days[D.days.length - 1].date;
     var sum = summarize(from, to, emp);
     var al = D.alerts.filter(function (a) { return emp == null || a.id === emp; });
-    var h = '<div data-view="all"><div class="head"><div><h1>تقرير شامل</h1><p>كل الفترة المسجلة: من ' + arDate(from) + ' إلى ' + arDate(to) + '</p></div></div>';
-    h += '<form class="panel filters" id="flt-all"><div><label for="fe">الموظف</label><select id="fe"><option value="">كل الموظفين</option>';
+    var h = '<div data-view="all"><div class="head"><div><h1>تقرير شامل</h1><p class="sub">كل الفترة المسجلة: من ' + arDate(from) + ' إلى ' + arDate(to) + '</p></div></div>';
+    h += '<form class="toolbar filters" id="flt-all" role="search" aria-label="اختيار الموظف"><div><label for="fe">الموظف</label><select id="fe"><option value="">كل الموظفين</option>';
     D.employees.forEach(function (e) { h += '<option value="' + e.id + '"' + (emp === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>'; });
-    h += '</select></div><div><button type="submit">عرض</button></div></form>';
+    h += '</select></div><div><button type="submit" class="btn primary">عرض</button></div></form>';
     if (al.length) h += alertsPanel(al);
-    h += '<section class="panel"><header><div><h2>الملخص الشامل</h2><p>التأخير والخروج المبكر زمنية تلقائياً، وتُضاف إليهما الزمنية اليدوية. كل ' + D.settings.day_minutes + ' دقيقة زمنية تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, from, to, false) + '</section></div>';
+    h += '<section class="panel"><header><div><h2>الملخص الشامل</h2><p>التأخير والخروج المبكر زمنية تلقائياً، وتُضاف إليهما الزمنية اليدوية. كل ' + D.settings.day_minutes + ' دقيقة زمنية تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, from, to) + '</section></div>';
     app.innerHTML = h;
     document.getElementById('flt-all').addEventListener('submit', function (ev) {
       ev.preventDefault(); var v = document.getElementById('fe').value; location.hash = '#/all' + (v ? '?emp=' + v : '');
@@ -152,36 +156,37 @@
     var r = defaultRange(q), emp = /^\d+$/.test(q.emp || '') ? +q.emp : null;
     var sum = summarize(r.from, r.to, emp);
     var al = D.alerts.filter(function (a) { return (emp == null || a.id === emp) && a.month >= r.from.slice(0, 7) && a.month <= r.to.slice(0, 7); });
-    var h = '<div data-view="report"><div class="head"><div><h1>تقرير فترة</h1><p>من ' + arDate(r.from) + ' إلى ' + arDate(r.to) + '</p></div></div>' + filters('report', r.from, r.to, emp, true);
+    var h = '<div data-view="report"><div class="head"><div><h1>تقرير فترة</h1><p class="sub">من ' + arDate(r.from) + ' إلى ' + arDate(r.to) + '</p></div></div>' + filters('report', r.from, r.to, emp, true);
     if (al.length) h += alertsPanel(al);
-    h += '<section class="panel"><header><div><h2>الملخص</h2><p>التأخير والخروج المبكر زمنية تلقائياً، وتُضاف إليهما الزمنية اليدوية. كل ' + D.settings.day_minutes + ' دقيقة زمنية تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, r.from, r.to, false) + '</section></div>';
+    h += '<section class="panel"><header><div><h2>الملخص</h2><p>التأخير والخروج المبكر زمنية تلقائياً، وتُضاف إليهما الزمنية اليدوية. كل ' + D.settings.day_minutes + ' دقيقة زمنية تساوي يوم إجازة.</p></div></header>' + summaryTable(sum, r.from, r.to) + '</section></div>';
     app.innerHTML = h; bindFilters('report', null); if (window.enhanceDates) window.enhanceDates(app);
   }
 
+  var WARN_ICO = '<div class="callout-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg></div>';
   function alertsPanel(al) {
-    var h = '<section class="panel alert"><header><div><h2>تنبيهات</h2><p>تجاوز ' + D.settings.alert_threshold + ' أيام اعتيادية أو مرضية في الشهر الواحد</p></div></header><ul class="list">';
+    var h = '<section class="callout alert" aria-labelledby="al-h">' + WARN_ICO + '<div><h2 id="al-h">تنبيهات</h2><p class="sub">تجاوز ' + D.settings.alert_threshold + ' أيام اعتيادية أو مرضية في الشهر الواحد</p><ul class="list">';
     al.forEach(function (a) {
-      h += '<li><span><a href="#/emp/' + esc(a.id) + '"><b>' + esc(a.name) + '</b></a> — ' + esc(a.count) + ' أيام ' + esc(a.type) + ' في ' + esc(monthName(a.month)) + '</span><small class="muted">' + a.dates.map(function (x) { return '<span class="num">' + esc(dmy(x)) + '</span>'; }).join('، ') + '</small></li>';
+      h += '<li><span><a href="#/emp/' + esc(a.id) + '"><b>' + esc(a.name) + '</b></a>، ' + esc(a.count) + ' أيام ' + esc(a.type) + ' في ' + esc(monthName(a.month)) + '</span><small class="muted">' + a.dates.map(function (x) { return '<span class="num">' + esc(dmy(x)) + '</span>'; }).join('، ') + '</small></li>';
     });
-    return h + '</ul></section>';
+    return h + '</ul></div></section>';
   }
 
   function emp(id, q) {
     var e = null; D.employees.forEach(function (x) { if (x.id === id) e = x; });
     if (!e) { app.innerHTML = '<p class="empty">الموظف غير موجود.</p>'; return; }
     var r = defaultRange(q), s = summarize(r.from, r.to, id)[0], c = D.cumulative[String(id)] || { minutes: 0, days: 0, remainder: 0 };
-    var h = '<div data-view="emp"><div class="head"><div><h1>' + esc(e.name) + '</h1><p>الرقم <span class="num">' + e.id + '</span>' + (e.active ? '' : ' — موقوف') + '</p></div></div>';
-    h += '<section class="panel"><div class="big"><div><b>' + c.days + '</b><span>أيام متحولة من الدقائق (منذ البداية)</span></div>' +
-      '<div><b>' + c.remainder + '</b><span>دقائق متبقية نحو اليوم التالي من ' + D.settings.day_minutes + '</span></div>' +
-      '<div><b>' + s.period + '</b><span>دقائق الفترة المختارة</span></div>' +
-      '<div><b>' + (s.leaves['اعتيادية'] + s.leaves['مرضية'] + s.leaves['تعويضية']) + '</b><span>أيام إجازة في الفترة</span></div></div></section>';
+    var h = '<div data-view="emp"><div class="head"><div><h1>' + esc(e.name) + '</h1><p class="sub">الرقم <span class="num">' + e.id + '</span>' + (e.active ? '' : '، موقوف') + '</p></div><a class="btn ghost" href="#/report">العودة للتقرير</a></div>';
+    h += '<div class="big stat-row"><div class="stat s-teal"><b class="num">' + c.days + '</b><span>أيام متحولة من الدقائق (منذ البداية)</span></div>' +
+      '<div class="stat s-sun"><b class="num">' + c.remainder + '</b><span>دقائق متبقية نحو اليوم التالي من ' + D.settings.day_minutes + '</span></div>' +
+      '<div class="stat s-coral"><b class="num">' + s.period + '</b><span>دقائق الزمنية في الفترة</span></div>' +
+      '<div class="stat s-sky"><b class="num">' + (s.leaves['اعتيادية'] + s.leaves['مرضية'] + s.leaves['تعويضية']) + '</b><span>أيام إجازة في الفترة</span></div></div>';
     h += filters('emp', r.from, r.to, id, false);
     var al = D.alerts.filter(function (a) { return a.id === id; });
     if (al.length) h += alertsPanel(al);
     h += '<section class="panel"><header><div><h2>يوماً بيوم</h2><p>من ' + arDate(r.from) + ' إلى ' + arDate(r.to) + '</p></div>' + LEGEND + '</header>';
     if (!s.days.length) h += '<p class="empty">لا توجد أيام مسجلة في هذه الفترة.</p>';
     else {
-      h += '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th class="n">الدخول</th><th class="n">الخروج</th><th class="hide-sm" style="min-width:320px">' + scale() + '</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th><th class="n">زمنية يدوية</th></tr></thead><tbody>';
+      h += '<div class="table-wrap"><table><thead><tr><th>التاريخ</th><th>الحالة</th><th class="n">الدخول</th><th class="n">الخروج</th><th class="hide-sm bar-col">' + scale() + '</th><th class="n">زمنية صباحية</th><th class="n">زمنية نهاية الدوام</th><th class="n">زمنية يدوية</th></tr></thead><tbody>';
       s.days.slice().reverse().forEach(function (x) {
         var d = x.r;
         h += '<tr><td>' + arDate(x.date) + '</td><td>' + chip(d.status) + '</td><td class="n">' + (d['in'] || '—') + '</td><td class="n">' + (d.out || '—') + '</td>' +
@@ -203,7 +208,7 @@
     if (r.path === '/all') { key = 'all'; allReport(r.q); }
     else if ((m = r.path.match(/^\/emp\/(\d+)$/))) { emp(+m[1], r.q); }
     else report(r.q);
-    document.querySelectorAll('#nav a').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-nav') === key); });
+    document.querySelectorAll('#nav a').forEach(function (a) { var on = a.getAttribute('data-nav') === key; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     window.scrollTo(0, 0);
   }
 
